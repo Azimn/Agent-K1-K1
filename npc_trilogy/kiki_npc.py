@@ -161,7 +161,7 @@ class CognitivePuppet:
     def __init__(self, state, model=None):
         self.state, self.model = state, model
 
-    def observe(self, player, event, subject):
+    def observe(self, player, event, subject, finding=None):
         if event not in ("novel_device","inspection_complete","player_arrived"):
             raise ValueError("Unsupported world event")
         subject = subject.strip()[:100]
@@ -171,7 +171,9 @@ class CognitivePuppet:
             statuses = {d["subject"]:d["status"] for k,d in self.state.durable_events(player) if k=="intention"}
             if statuses.get(subject)!="investigate":
                 raise ValueError("No active inspection for this subject")
-        self.state.add(player,"world",event=event,subject=subject)
+        if finding is not None and event!="inspection_complete":
+            raise ValueError("Only inspection completion carries a finding")
+        self.state.add(player,"world",event=event,subject=subject,finding=str(finding)[:240] if finding else None)
 
     def tick(self, player):
         # Replay persisted world and intention events, not hidden model thoughts.
@@ -202,6 +204,8 @@ class CognitivePuppet:
                                        json.dumps(frame, ensure_ascii=False))
         # Explicit authored baseline when no neural renderer has been selected.
         if frame["act"]=="share":
+            if frame.get("finding"):
+                return "Hey, I took a look at "+frame["subject"]+". Here is what I found: "+frame["finding"]
             return "Hey, I finished inspecting " + frame["subject"] + ". Want to compare notes?"
         if frame["act"]=="technical":
             return "Okay, that's interesting. What have you actually observed so far?"
@@ -216,6 +220,8 @@ class CognitivePuppet:
         for subject, value in status.items():
             if value=="share":
                 frame={"act":"share","subject":subject,"fact":"inspection completed","goal":"share discovery"}
+                finding=next((d.get("finding") for k,d in reversed(events) if k=="world" and d.get("event")=="inspection_complete" and d.get("subject")==subject),None)
+                if finding: frame["finding"]=finding
                 line=self.render(frame)
                 self.state.add_many(player,[("speech", {"line":line,"frame":frame,"source":"neural" if self.model else "authored"}),("intention", {"subject":subject,"status":"shared"})])
                 return line
