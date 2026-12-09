@@ -108,5 +108,17 @@ class TrilogyTests(unittest.TestCase):
         self.assertEqual(len(result["transcript"]),18)
         self.assertGreaterEqual(result["median_ms"],0)
 
+    def test_workshop_independent_activity(self):
+        from workshop import Workshop
+        state=self.state("cognitive")
+        world=Workshop(state)
+        world.populate("a")
+        self.assertEqual(world.step("a")["action"]["action"],"inspect")
+        self.assertIsNone(world.step("a")["speech"])
+        world=Workshop(state)
+        result=world.step("a",player_present=True)
+        self.assertIn("connector",result["speech"].lower())
+        self.assertIsNone(world.npc.initiative("b"))
+
 if __name__=="__main__":
     unittest.main()
