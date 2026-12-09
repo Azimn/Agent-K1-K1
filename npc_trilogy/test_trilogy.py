@@ -2,7 +2,10 @@ import random
 import tempfile
 import unittest
 from pathlib import Path
-from kiki_npc import State, SocialAutomaton, PersonaMicroModel, CognitivePuppet, LocalModel
+from kiki_npc import State, SocialAutomaton, PersonaMicroModel, CognitivePuppet, LocalModel, bounded_frame
+from build_corpus import build
+from benchmark import run
+import json
 
 class RecordingModel:
     def __init__(self):
@@ -60,6 +63,50 @@ class TrilogyTests(unittest.TestCase):
         for url in ("https://example.com","http://example.com","http://127.0.0.1@example.com","http://localhost/path"):
             with self.assertRaises(ValueError):
                 LocalModel(url)
+
+    def test_social_specific_answer_and_repair(self):
+        npc=SocialAutomaton(self.state("social"),random.Random(2))
+        self.assertIn("function",npc.turn("a","What is recursion?"))
+        self.assertIn("computing",npc.turn("a","Do you remember recursion?"))
+        self.assertIn("misunderstood",npc.turn("a","That's not what I meant.").lower())
+
+    def test_durable_investigation_after_unrelated_events(self):
+        state=self.state("cognitive")
+        npc=CognitivePuppet(state)
+        npc.observe("a","novel_device","terminal")
+        npc.tick("a")
+        for i in range(220):
+            state.add("a","input",text=str(i))
+        npc=CognitivePuppet(state)
+        npc.observe("a","inspection_complete","terminal")
+        self.assertEqual(npc.tick("a")["action"],"prepare_report")
+        self.assertIn("terminal",npc.initiative("a"))
+        self.assertIsNone(npc.initiative("a"))
+
+    def test_reject_unscheduled_completion_and_competing_task(self):
+        npc=CognitivePuppet(self.state("cognitive"))
+        with self.assertRaises(ValueError):
+            npc.observe("a","inspection_complete","radio")
+        npc.observe("a","novel_device","radio")
+        npc.tick("a")
+        npc.observe("a","novel_device","terminal")
+        self.assertIsNone(npc.tick("a"))
+        npc.observe("a","inspection_complete","radio")
+        self.assertEqual(npc.tick("a")["action"],"prepare_report")
+        self.assertEqual(npc.tick("a")["subject"],"terminal")
+
+    def test_context_bound_and_training_corpora(self):
+        frame=bounded_frame([("input",{"text":"x"*500})]*20,"z"*900)
+        self.assertLessEqual(len(json.dumps(frame,ensure_ascii=False)),1600)
+        for rows in build():
+            self.assertGreaterEqual(len(rows),50)
+            self.assertTrue(all("provenance" in row for row in rows))
+            self.assertGreater(len({row["group"] for row in rows}),10)
+
+    def test_transcript_benchmark(self):
+        result=run("social")
+        self.assertEqual(len(result["transcript"]),18)
+        self.assertGreaterEqual(result["median_ms"],0)
 
 if __name__=="__main__":
     unittest.main()
