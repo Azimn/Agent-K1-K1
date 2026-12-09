@@ -1,0 +1,58 @@
+name: Kiki 135M CPU training experiment
+on:
+  push:
+    branches: ['feat/kiki-npc-trilogy']
+    paths:
+      - '.github/workflows/kiki-npc-neural.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: micro
+            mode: micro
+          - task: renderer
+            mode: cognitive
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install 'transformers==4.51.3' 'datasets>=3,<4' 'accelerate>=1,<2' 'huggingface_hub<1'
+      - name: Acquire public base checkpoint
+        run: python -c "from huggingface_hub import snapshot_download; snapshot_download('HuggingFaceTB/SmolLM2-135M-Instruct',local_dir='base',allow_patterns=['*.json','*.safetensors','*.model','*.txt','*.jinja'])"
+      - run: python npc_trilogy/build_corpus.py --out corpus
+      - run: mkdir -p evidence
+      - name: Actual base-model dialogue
+        run: python npc_trilogy/neural_benchmark.py --model base --mode ${{ matrix.mode }} --out evidence/before.json
+      - name: Train separately for each task
+        run: python npc_trilogy/train.py --base base --data corpus/${{ matrix.task }}.jsonl --out trained --task ${{ matrix.task }} --epochs 1
+      - name: Actual trained-model dialogue
+        run: python npc_trilogy/neural_benchmark.py --model trained --mode ${{ matrix.mode }} --out evidence/after.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kiki-${{ matrix.task }}-evidence
+          path: evidence
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kiki-${{ matrix.task }}-checkpoint
+          path: |
+            trained/*.json
+            trained/*.safetensors
+            trained/*.txt
+            trained/*.jinja
+          retention-days: 3
