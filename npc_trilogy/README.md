@@ -61,3 +61,28 @@ The trainer is not yet execution-verified. Convert the trained checkpoint with t
 References: [NPCEditor](https://aclanthology.org/L10-1449/), [Chirpy Cardinal](https://github.com/stanfordnlp/chirpycardinal), [Versu](https://emshort.blog/2013/02/26/versu-conversation-implementation/), [Distil NPC](https://github.com/distil-labs/Distil-NPCs), [SmolLM2](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), [FAtiMA](https://github.com/GAIPS/FAtiMA-Toolkit), [llama.cpp](https://github.com/ggml-org/llama.cpp), [Kiki-Mind](https://github.com/Azimn/Kiki-Mind).
 
 No external donor implementation has been integrated or tested in this kickoff. No trained checkpoint or conversational quality claim is made.
+
+
+## Production pass 2
+
+The social policy now performs weighted lexical retrieval, tracks recent topics, and handles correction, recall and opinion requests. This is a small authored baseline, not an upstream NPCEditor integration.
+
+Build the two separate starter datasets and collect baseline transcripts:
+
+```sh
+python npc_trilogy/build_corpus.py --out corpus
+python npc_trilogy/benchmark.py --out baseline.json
+python npc_trilogy/benchmark.py --out comparison.json --micro-endpoint http://127.0.0.1:8080
+```
+
+The datasets each contain 68 rows, including surface variants, grouped by scenario. All examples are newly authored fictional material. Do not treat these as recovered historical Kiki dialogue. The CPU training workflow tests the same public SmolLM2 135M Instruct base independently for each task. The training experiment is deliberately a smoke-scale run, not evidence of production-quality dialogue; trained checkpoint artifacts are temporary.
+
+For a host-driven cognitive demonstration:
+
+```sh
+python npc_trilogy/workshop.py --save workshop-demo.sqlite --steps 8
+```
+
+The workshop contains actual simulated component states. Kiki requests inspection, the host reads device state and returns the finding, and Kiki can report it when the player is present. The state survives restart; unrelated dialogue no longer evicts unfinished investigations. Actions are serialized by a single outstanding inspection; concurrent callers, crash recovery between dispatch and completion, richer appraisal and full game integration remain outstanding.
+
+The transcript benchmark records actual outputs and elapsed time, not human-likeness scores. The current scripted benchmark overlaps some corpus topics, so it is a smoke test, not an independent held-out quality evaluation. Neural experiment training and evaluation depend on the workflow result.
