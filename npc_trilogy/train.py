@@ -7,6 +7,7 @@ import argparse
 import json
 from pathlib import Path
 import random
+from prompts import training_prompt
 
 def load_rows(path):
     rows=[]
@@ -26,6 +27,7 @@ def main():
     p.add_argument("--out",required=True)
     p.add_argument("--task",choices=("micro","renderer"),required=True)
     p.add_argument("--epochs",type=float,default=2)
+    p.add_argument("--learning-rate",type=float,default=2e-4)
     p.add_argument("--max-length",type=int,default=512)
     p.add_argument("--allow-small-smoke-test",action="store_true")
     args=p.parse_args()
@@ -43,12 +45,9 @@ def main():
         raise ValueError("Use a local instruction model with a chat template")
     if tok.pad_token_id is None:
         tok.pad_token=tok.eos_token
-    cartridge=json.loads((Path(__file__).parent/"character.json").read_text())
-    system=cartridge["voice"]
-    if args.task=="renderer":
-        system+=" Render only the supplied intention; do not invent facts or completed actions."
     def encode(row):
-        messages=[{"role":"system","content":system},{"role":"user","content":row["user"]}]
+        system,user=training_prompt(args.task,row["user"])
+        messages=[{"role":"system","content":system},{"role":"user","content":user}]
         prefix=tok.apply_chat_template(messages,tokenize=True,add_generation_prompt=True)
         full=tok.apply_chat_template(messages+[{"role":"assistant","content":row["assistant"]}],tokenize=True,add_generation_prompt=False)
         if full[:len(prefix)]!=prefix or len(full)>args.max_length or len(full)<=len(prefix):
@@ -63,7 +62,7 @@ def main():
     eval_=Dataset.from_list([encode(r) for r in rows if r["group"] in val])
     model=AutoModelForCausalLM.from_pretrained(args.base,local_files_only=True)
     cfg=TrainingArguments(output_dir=args.out,num_train_epochs=args.epochs,per_device_train_batch_size=1,
-                          gradient_accumulation_steps=8,learning_rate=5e-5,eval_strategy="epoch",
+                          gradient_accumulation_steps=4,learning_rate=args.learning_rate,eval_strategy="epoch",
                           save_strategy="epoch",logging_steps=5,report_to=[],seed=42)
     trainer=Trainer(model=model,args=cfg,train_dataset=train,eval_dataset=eval_,data_collator=collate)
     trainer.train()
