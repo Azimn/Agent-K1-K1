@@ -36,6 +36,15 @@ class Workshop:
         return "The connector and fuse are both intact."
 
     def step(self,player,player_present=False):
+        # Recover an inspection dispatched before a host restart, if no outcome exists.
+        events=self.state.durable_events(player)
+        pending={d["subject"]:d["status"] for k,d in events if k=="intention"}
+        completed={d["subject"] for k,d in events if k=="world" and d["event"]=="inspection_complete"}
+        for subject,status in pending.items():
+            if status=="investigate" and subject not in completed:
+                finding=self.inspect(player,subject)
+                if finding is not None:
+                    self.npc.observe(player,"inspection_complete",subject,finding=finding)
         action=self.npc.tick(player)
         if action and action["action"]=="inspect":
             finding=self.inspect(player,action["subject"])
