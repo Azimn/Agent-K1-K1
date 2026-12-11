@@ -8,7 +8,7 @@ def build():
     micro=[]
     renderer=[]
     for i,row in enumerate(BANK["examples"]):
-        group=f"scenario-{i:03}"
+        group="scenario-"+row["input"].lower().strip().rstrip("?.!")
         response=row["response"]
         for question in (row["input"], row["input"].capitalize()+("?" if row["act"] in ("question","opinion") else ".")):
             frame={"recent":[],"player":question,"initiate":False}
@@ -32,6 +32,14 @@ def build():
     for i,subject in enumerate(("terminal","radio","robot arm","oscilloscope","monitor","controller","sensor","old printer")):
         frame={"act":"share","subject":subject,"fact":"inspection completed","goal":"share discovery"}
         renderer.append({"user":json.dumps(frame),"assistant":f"Hey, I finished inspecting the {subject}. Want to compare notes?","group":f"report-{i:03}","provenance":"authored fictional frame"})
+    # Actual observed findings rather than invented descriptions.
+    findings=[("cassette player","The belt is loose."),("radio","The antenna is disconnected."),("terminal","The screen cable is damaged."),("robot arm","The motor connector is loose.")]
+    for i,(subject,finding) in enumerate(findings):
+        frame={"act":"share","subject":subject,"fact":"inspection completed","goal":"share discovery","finding":finding}
+        renderer.append({"user":json.dumps(frame),"assistant":f"Hey, I checked the {subject}. {finding}","group":f"finding-{i:03}","provenance":"authored fictional frame"})
+    for i,(context,line) in enumerate([("I love science fiction.","What if an AI got to design its own computer?"),("I just finished a project.","Want to tell me what you learned along the way?"),("That was an interesting experiment.","I've been wondering how we could test the opposite hypothesis.")]):
+        frame={"recent":[["input",{"text":context}]],"player":"Introduce a topic or follow up naturally.","initiate":True}
+        micro.append({"user":json.dumps(frame),"assistant":line,"group":f"initiative-{i:03}","provenance":"authored fictional initiative"})
     return micro,renderer
 
 def main():
