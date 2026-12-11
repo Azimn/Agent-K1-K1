@@ -25,7 +25,7 @@ def interpret(text,history):
         act="question" if "?" in t else "disclosure"
     scores={name:len(set(terms(t))&set(words)) for name,words in BANK["topics"].items()}
     topic=max(scores,key=scores.get) if max(scores.values(),default=0)>0 else None
-    if not topic and re.search(r"\b(it|that|they|this|one)\b",t):
+    if not topic and (re.search(r"\b(it|that|they|this|one)\b",t) or t.rstrip("?")=="what do you think"):
         topic=next((d.get("topic") for k,d in reversed(history) if k=="input" and d.get("topic")),None)
     if topic and act=="disclosure":
         act="technical" if topic in ("computing","science","robotics") else act
@@ -45,6 +45,12 @@ class DialoguePolicy:
                 label=BANK["labels"][old["topic"]]
                 return act,old["topic"],"We talked about "+label+". Did something new happen with that?"
             return act,topic,"I don't have that conversation in my notes. Can you remind me what we discussed?"
+        # Generic follow-up refers to the last actual player statement.
+        if text.lower().strip().rstrip("?")=="what do you think" and topic:
+            previous=next((d.get("text","") for k,d in reversed(history) if k=="input" and d.get("topic")==topic),"")
+            if previous:
+                text=previous
+                act="technical" if topic in ("computing","science","robotics") else "disclosure"
         query=set(terms(text))
         candidates=[]
         for row in BANK["examples"]:
