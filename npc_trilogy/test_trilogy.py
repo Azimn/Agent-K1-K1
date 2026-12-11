@@ -120,5 +120,34 @@ class TrilogyTests(unittest.TestCase):
         self.assertIn("connector",result["speech"].lower())
         self.assertIsNone(world.npc.initiative("b"))
 
+    def test_prompt_contract_and_novel_probes(self):
+        from prompts import training_prompt, micro_prompt, MICRO_SYSTEM
+        from benchmark import audit
+        frame={"recent":[["input",{"text":"I found a motor."}],["speech",{"line":"Interesting."}]],"player":"It hums.","initiate":False}
+        self.assertEqual(training_prompt("micro",json.dumps(frame)),(MICRO_SYSTEM,micro_prompt(frame)))
+        self.assertIn("Player: It hums.",micro_prompt(frame))
+        self.assertEqual(audit([{"scenario":"test","input":"hello","output":"hello"}])[0]["issues"],["exact_echo"])
+        result=run("cognitive",novel=True)
+        self.assertIn("drive belt is missing",result["transcript"][-1]["output"])
+
+    def test_workshop_recovers_dispatch(self):
+        from workshop import Workshop
+        state=self.state("cognitive")
+        world=Workshop(state)
+        world.populate("a")
+        action=world.npc.tick("a")
+        self.assertEqual(action["action"],"inspect")
+        result=Workshop(state).step("a",player_present=True)
+        self.assertEqual(result["action"]["action"],"prepare_report")
+        self.assertIn(action["subject"],result["speech"])
+        self.assertIn(world.inspect("a",action["subject"]),result["speech"])
+
+    def test_social_followup_and_repeated_question(self):
+        npc=SocialAutomaton(self.state("social"),random.Random(7))
+        first=npc.turn("a","My computer crashes under load.")
+        second=npc.turn("a","What do you think?")
+        self.assertNotEqual(first,second)
+        self.assertTrue(any(w in second.lower() for w in ("load","power","workload","temperatures","parts")))
+
 if __name__=="__main__":
     unittest.main()
