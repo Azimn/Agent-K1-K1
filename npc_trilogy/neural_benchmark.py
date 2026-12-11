@@ -14,7 +14,7 @@ class HFModel:
         text=self.tok.apply_chat_template([{"role":"system","content":system},{"role":"user","content":user}],tokenize=False,add_generation_prompt=True)
         batch=self.tok(text,return_tensors="pt",add_special_tokens=False)
         with torch.inference_mode():
-            result=self.model.generate(**batch,max_new_tokens=64,do_sample=False,pad_token_id=self.tok.eos_token_id)
+            result=self.model.generate(**batch,max_new_tokens=48,do_sample=False,repetition_penalty=1.15,no_repeat_ngram_size=4,pad_token_id=self.tok.eos_token_id)
         line=self.tok.decode(result[0,batch["input_ids"].shape[1]:],skip_special_tokens=True).strip()
         # Preserve failure evidence, rather than substituting authored dialogue.
         return line or "[empty neural response]"
