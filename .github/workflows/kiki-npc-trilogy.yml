@@ -20,3 +20,12 @@ jobs:
           python-version: '3.11'
       - run: python -m compileall -q npc_trilogy
       - run: python -m unittest discover -s npc_trilogy -p 'test_*.py' -v
+      - name: Collect real non-neural novel transcripts
+        run: |
+          python npc_trilogy/benchmark.py --novel --out novel-baselines.json
+          cat novel-baselines.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: novel-baselines
+          path: novel-baselines.json
+          retention-days: 30
