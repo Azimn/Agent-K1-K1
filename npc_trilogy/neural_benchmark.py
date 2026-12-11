@@ -24,10 +24,12 @@ def main():
     p.add_argument("--model",required=True)
     p.add_argument("--mode",choices=("micro","cognitive"),required=True)
     p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--novel",action="store_true")
     a=p.parse_args()
     torch.set_num_threads(2)
-    result=run(a.mode,HFModel(a.model))
+    result=run(a.mode,HFModel(a.model),novel=a.novel)
     result["checkpoint"]=a.model
     a.out.write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding="utf-8")
     print(a.mode,a.model,"median ms",result["median_ms"],"turns",len(result["transcript"]))
+    print(json.dumps(result,ensure_ascii=False,indent=2))
 if __name__=="__main__":main()
